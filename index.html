@@ -91,8 +91,8 @@ input:focus-visible{outline:4px solid #d8492f;outline-offset:2px}
 <div id="wait" hidden><h2>Buscando a otro jugador...</h2><p id="wt" role="status"></p><button class="b" id="out">Cambiar mi nombre</button></div><p id="ie" role="alert"></p></div></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="online.js"></script>
+<script src="mqtt.min.js"></script>
+<script src="online.js?v=2"></script>
 <script>{
 let three=null,on1=false,P=[],db=null,s={down:[],secret:null},show=false,loaded=false,sig='';
 const KEY='adivina-v3',$=i=>document.getElementById(i);
@@ -158,7 +158,7 @@ $('gs').onclick=()=>{
  const c=P.find(p=>p.id===N.aim);if(!c)return;N.aim=null;N.guess={q:stamp(),r:N.r,id:c.id};note('Dijiste que es '+c.name+'.');aimUI();draw()};
 function status(){$('who').textContent=N.opp?'Juegas con '+N.name+(Number.isFinite(N.opp.presence.left)?'. Le quedan '+N.opp.presence.left:''):N.state;$('who').className=N.opp?'on':'';aimUI();
  $('intro').hidden=N.on&&(!!N.opp||N.met);$('join').hidden=N.on;$('wait').hidden=!N.on;
- $('wt').textContent=N.state.startsWith('Ya hay')?N.state:N.room?N.me+', la partida empieza sola cuando entre alguien más.':'Conectando...';
+ $('wt').textContent=N.state.startsWith('Ya hay')?N.state:!N.room||N.room.listo?.()==='no'?'Conectando...':N.room.listo?.()==='falla'?'No logro conectarme. Puede que tu red bloquee el juego: prueba con otra red o con datos móviles.':N.me+', la partida empieza sola cuando entre alguien más.';
  $('ie').textContent=N.dead?N.state:'';$('in').disabled=!!N.dead}
 try{$('nm').value=N.me||localStorage.getItem('adivina-nombre')||''}catch{}
 $('join').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim().slice(0,20);if(!v)return;N.me=v;N.on=true;N.met=false;N.state='Esperando a otro jugador...';try{localStorage.setItem('adivina-nombre',v)}catch{}
