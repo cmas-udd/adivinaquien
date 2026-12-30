@@ -20,6 +20,7 @@ En la sala juegan dos personas a la vez. Para que otra pareja juegue al mismo ti
 - `mqtt.min.js`: biblioteca MQTT.js 5.10.1, licencia MIT
 - `personajes.json`: nombres y fotos. Para cambiar a alguien, se edita aquí
 - `fotos/`: una foto por personaje, de 440 x 521 píxeles
+- `camilo-gana.webp`: la imagen que aparece al ganar
 - `piezas.json`: las piezas del tablero, sacadas del modelo para imprimir en 3D
 
 ## Probar en el computador

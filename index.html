@@ -88,6 +88,21 @@ input:focus-visible{outline:4px solid #d8492f;outline-offset:2px}
 #ie:not(:empty){margin-top:10px}
 #wait h2{font-size:26px;margin-bottom:8px}
 </style>
+<style>
+#win{position:fixed;inset:0;z-index:6;background:#2a1408b8;display:grid;place-items:end center;overflow:hidden}
+#win[hidden]{display:none}
+#card{position:relative;width:min(100%,620px);max-height:100%;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff6e2}
+#card h2{font-size:clamp(32px,8vw,52px);margin:16px 12px 4px;overflow-wrap:anywhere;text-shadow:0 2px 12px #2a1408}
+#card p{font-size:20px;margin:0 12px 12px;text-shadow:0 1px 8px #2a1408}
+#card img{display:block;width:auto;max-width:100%;max-height:56vh;min-height:0;filter:drop-shadow(0 8px 22px #0007);animation:up .7s cubic-bezier(.2,1.3,.4,1) both}
+#card .acts{width:100%;justify-content:center;background:#f2c14e;padding:14px 16px max(14px,env(safe-area-inset-bottom));position:relative}
+#card .b{min-height:50px;font-size:18px}
+@keyframes up{from{transform:translateY(105%)}}
+#win i{position:absolute;top:-24px;width:10px;height:16px;border-radius:2px;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){#win i{display:none}}
+</style>
+<div id="win" role="dialog" aria-modal="true" aria-labelledby="wh" hidden><div id="conf" aria-hidden="true"></div><div id="card"><h2 id="wh"></h2><p id="wp"></p><img id="wi" alt="Camilo sonríe con un cartel que dice Aprobado"><div class="acts"><button class="b hot" id="wa">Jugar otra</button><button class="b" id="wc">Ver el tablero</button></div></div></div>
 <div id="intro"><div id="box"><form id="join"><h2>Adivina quién</h2><label for="nm">Tu nombre</label><input type="text" id="nm" maxlength="20" autocomplete="nickname" required><button class="b hot" id="in">Iniciar juego</button></form>
 <div id="wait" hidden><h2>Buscando a otro jugador...</h2><p id="wt" role="status"></p><button class="b" id="out">Cambiar mi nombre</button></div><p id="ie" role="alert"></p></div></div>
 </main>
@@ -119,7 +134,7 @@ $('tray').onclick=e=>{const b=e.target.closest('.t');if(!b)return;toggle(P[b.dat
 function toggle(i){if(N.aim){N.aim=i;aimUI();return}s.down=s.down.includes(i)?s.down.filter(x=>x!==i):[...s.down,i];draw()}
 const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const sorted=()=>{const o=s.order||[];P.sort((a,b)=>(o.indexOf(a.id)+1||999)-(o.indexOf(b.id)+1||999))};
-function fresh(){s={down:[],secret:rand(),order:mix(P.map(p=>p.id))};N.log=[];sorted();board(true);show=false;N.aim=null;N.guess=null;N.over=false;aimUI()}
+function fresh(){s={down:[],secret:rand(),order:mix(P.map(p=>p.id))};N.log=[];shut();sorted();board(true);show=false;N.aim=null;N.guess=null;N.over=false;aimUI()}
 let sure=0;
 $('new').onclick=()=>{
  if(N.opp&&!N.over&&!sure){$('new').textContent='¿Seguro?';sure=setTimeout(()=>{sure=0;$('new').textContent='Partida nueva'},3000);return}
@@ -144,6 +159,15 @@ function chat(){
  const L=$('log');N.log.sort((a,b)=>a.t-b.t);
  L.replaceChildren(...N.log.map(m=>{const p=document.createElement('p');p.className=m.k==='o'?'':m.k;p.textContent=m.x;return p}));L.scrollTop=1e6}
 function note(x,k='s'){N.log.push({k,t:stamp(),x});chat();keep()}
+// Celebración para quien gana
+const FESTEJO='camilo-gana.webp';
+function win(quien){
+ $('wh').textContent='¡Felicitaciones, '+N.me+'!';$('wp').textContent=quien?'Adivinaste: era '+quien+'.':'Adivinaste.';$('wi').src=FESTEJO;
+ $('conf').innerHTML=Array.from({length:36},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#f2c14e','#d8492f','#3f93b3','#fbf7ee'][i%4]};--dx:${Math.random()*120-60}px;animation-duration:${2.6+Math.random()*2.4}s;animation-delay:-${Math.random()*4}s"></i>`).join('');
+ $('win').hidden=false;$('wa').focus()}
+const shut=()=>{$('win').hidden=true;$('conf').innerHTML=''};
+$('wc').onclick=shut;$('wa').onclick=()=>{shut();if(N.over)$('gs').click()};
+$('win').onkeydown=e=>{if(e.key==='Escape')shut();else if(e.key==='Tab'){e.preventDefault();(document.activeElement===$('wa')?$('wc'):$('wa')).focus()}};
 // Hay una pregunta del rival sin responder: primero va el Sí o el No
 const owed=()=>{if(N.over)return false;for(let i=N.log.length-1;i>=0;i--){const m=N.log[i];if(m.k==='m'&&m.a)return false;if(m.k==='o'&&!m.a)return true}return false};
 function say(x,a=false){x=x.trim().slice(0,160);if(!x||!N.opp||owed()!==a)return false;N.log.push({k:'m',i:++N.n,t:stamp(),x,a,r:N.r,to:N.psid});chat();aimUI();pub();if(a&&matchMedia('(hover:hover)').matches)$('tx').focus();return true}
@@ -180,7 +204,7 @@ function peers(all){
  N.opp=o;N.state=O.length&&!o?'Ya hay dos personas jugando. Espera tu turno.':'Esperando a otro jugador...';
  if(!o){if(was)note(N.name+' se desconectó.');status();pub();return}
  const d=o.presence;N.name=(typeof d.name==='string'&&d.name.trim().slice(0,20))||'Rival';
- if(d.sid!==N.psid){N.psid=d.sid;N.log=[];N.guess=N.ans=null;N.done=0;N.met=true;if(loaded)fresh();N.r=Math.max(N.r,d.r|0);note('Conectado con '+N.name+'. Pregunta algo de sí o no.');draw()}
+ if(d.sid!==N.psid){N.psid=d.sid;N.log=[];N.guess=N.ans=null;N.done=0;N.met=true;if(loaded)fresh();N.r=Math.max(N.r,d.r|0);new Image().src=FESTEJO;note('Conectado con '+N.name+'. Pregunta algo de sí o no.');draw()}
  else if(!was)note(N.name+' está en la partida.');
  if((d.r|0)>N.r){N.r=d.r|0;fresh();note(N.name+' empezó una partida nueva.');draw()}
  if(d.to===N.sid){
@@ -190,7 +214,7 @@ function peers(all){
   const g=d.guess;// el rival intenta adivinar: respondo sin mostrar mi carta
   if(loaded&&g&&g.r===N.r&&Number.isFinite(g.q)&&g.q!==N.done&&!N.over){const c=P.find(p=>p.id===g.id);if(c){N.done=g.q;const ok=g.id===s.secret;N.ans={q:g.q,ok};note(ok?N.name+' adivinó: eras '+c.name+'.':N.name+' creyó que eras '+c.name+' y falló.',ok?'w':'s');if(ok)N.over=true}}
   const a=d.ans;
-  if(a&&N.guess&&a.q===N.guess.q){const c=P.find(p=>p.id===N.guess.id);N.guess=null;if(a.ok===true){N.over=true;note('¡Ganaste! Era '+(c?.name||'tu elección')+'.','w')}else{if(c&&!s.down.includes(c.id))s.down.push(c.id);note((c?.name||'Esa persona')+' no es. Sigue preguntando.');draw()}}
+  if(a&&N.guess&&a.q===N.guess.q){const c=P.find(p=>p.id===N.guess.id);N.guess=null;if(a.ok===true){N.over=true;note('¡Ganaste! Era '+(c?.name||'tu elección')+'.','w');win(c?.name)}else{if(c&&!s.down.includes(c.id))s.down.push(c.id);note((c?.name||'Esa persona')+' no es. Sigue preguntando.');draw()}}
  }
  status();pub();
 }
