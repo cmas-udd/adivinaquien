@@ -72,6 +72,7 @@ input:focus-visible{outline:4px solid #d8492f;outline-offset:2px}
 #log p.w{background:#f2c14e;color:#17303d;font-size:18px;font-weight:600;align-self:stretch;text-align:center;max-width:100%;padding:10px}
 #quick,#send{display:flex;gap:8px}#quick button{flex:1;background:#e7dfcd;color:#17303d;padding:0 8px;min-height:40px}
 #quick .b.hot{background:#c23f27;color:#fff;flex:1.6}
+#quick.w button:not(#gs){background:#2f6f8f;color:#fff}
 #send .b{flex:none}
 #chat button:disabled,#chat input:disabled{opacity:.5;cursor:default}
 </style>
@@ -100,10 +101,10 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const src=p=>p.asset?'/_blob/'+encodeURIComponent(p.asset):esc(p.file);
 const rand=no=>{const o=P.filter(p=>p.id!==no);return (o[Math.floor(Math.random()*o.length)]||P[0])?.id??null};
 const face=p=>`<span class="f"><img src="${src(p)}" alt=""><span>${esc(p.name)}</span></span>`;
-function board(){
+function board(up){
  const n=Math.max(16,Math.ceil(P.length/4)*4);
  $('tray').innerHTML=P.map((p,i)=>`<div class="slot"><button class="t" data-i="${i}">${face(p)}<span class="f k"></span></button></div>`).join('')+'<div class="slot no" aria-hidden="true">?</div>'.repeat(n-P.length);
- three?.build();draw();
+ three?.build(up);draw();
 }
 function draw(){
  $('tray').querySelectorAll('.t').forEach(b=>{const p=P[b.dataset.i],d=s.down.includes(p.id);b.classList.toggle('down',d);b.setAttribute('aria-pressed',d);b.setAttribute('aria-label',p.name+(d?', descartado':', en juego'))});
@@ -116,7 +117,9 @@ function draw(){
 }
 $('tray').onclick=e=>{const b=e.target.closest('.t');if(!b)return;toggle(P[b.dataset.i].id)};
 function toggle(i){if(N.aim){N.aim=i;aimUI();return}s.down=s.down.includes(i)?s.down.filter(x=>x!==i):[...s.down,i];draw()}
-function fresh(){s={down:[],secret:rand()};show=false;N.aim=null;N.guess=null;N.over=false;aimUI()}
+const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const sorted=()=>{const o=s.order||[];P.sort((a,b)=>(o.indexOf(a.id)+1||999)-(o.indexOf(b.id)+1||999))};
+function fresh(){s={down:[],secret:rand(),order:mix(P.map(p=>p.id))};N.log=[];sorted();board(true);show=false;N.aim=null;N.guess=null;N.over=false;aimUI()}
 let sure=0;
 $('new').onclick=()=>{
  if(N.opp&&!N.over&&!sure){$('new').textContent='¿Seguro?';sure=setTimeout(()=>{sure=0;$('new').textContent='Partida nueva'},3000);return}
@@ -132,7 +135,7 @@ const stamp=()=>N.clock=Math.max(Date.now(),N.clock+1);
 let sent='';
 function pub(){
  keep();if(!N.room||!N.on)return;
- let msgs=N.log.filter(m=>m.k==='m'&&m.to===N.psid).slice(-12).map(({i,t,x})=>({i,t,x}));
+ let msgs=N.log.filter(m=>m.k==='m'&&m.to===N.psid&&m.r===N.r).slice(-12).map(({i,t,x,a,r})=>({i,t,x,a,r}));
  const size=()=>new TextEncoder().encode(JSON.stringify(msgs)).length;while(size()>2800)msgs=msgs.slice(1);
  const o={sid:N.sid,name:N.me,con:N.opp?.peer??null,to:N.psid,r:N.r,left:P.length-s.down.length,msgs,guess:N.guess,ans:N.ans},j=JSON.stringify(o);
  if(j!==sent){sent=j;N.room.presence(o).catch(()=>{sent=''})}
@@ -141,17 +144,19 @@ function chat(){
  const L=$('log');N.log.sort((a,b)=>a.t-b.t);
  L.replaceChildren(...N.log.map(m=>{const p=document.createElement('p');p.className=m.k==='o'?'':m.k;p.textContent=m.x;return p}));L.scrollTop=1e6}
 function note(x,k='s'){N.log.push({k,t:stamp(),x});chat();keep()}
-function say(x){x=x.trim().slice(0,160);if(!x||!N.opp)return;N.log.push({k:'m',i:++N.n,t:stamp(),x,to:N.psid});chat();pub()}
-$('send').onsubmit=e=>{e.preventDefault();say($('tx').value);$('tx').value='';$('tx').focus()};
+// Hay una pregunta del rival sin responder: primero va el Sí o el No
+const owed=()=>{if(N.over)return false;for(let i=N.log.length-1;i>=0;i--){const m=N.log[i];if(m.k==='m'&&m.a)return false;if(m.k==='o'&&!m.a)return true}return false};
+function say(x,a=false){x=x.trim().slice(0,160);if(!x||!N.opp||owed()!==a)return false;N.log.push({k:'m',i:++N.n,t:stamp(),x,a,r:N.r,to:N.psid});chat();aimUI();pub();if(a&&matchMedia('(hover:hover)').matches)$('tx').focus();return true}
+$('send').onsubmit=e=>{e.preventDefault();if(say($('tx').value)){$('tx').value='';$('tx').focus()}};
 new ResizeObserver(()=>$('log').scrollTop=1e6).observe($('log'));
-$('yes').onclick=()=>say('Sí');
+$('yes').onclick=()=>say('Sí',true);
 function aimUI(){
  const c=P.find(p=>p.id===N.aim),on=!!N.opp;
  $('gs').textContent=N.over?'Jugar otra':N.guess?'Esperando...':c?'¿Es '+c.name+'?':N.aim?'Elige a alguien':'Adivinar';
  $('nop').textContent=N.aim?'Cancelar':'No';$('yes').hidden=!!N.aim;
- $('gs').disabled=!on||!!N.guess&&!N.over||N.aim===true;$('yes').disabled=$('nop').disabled=$('tx').disabled=$('go').disabled=!on;
+ $('gs').disabled=!on||!!N.guess&&!N.over||N.aim===true;const w=on&&owed();$('yes').disabled=!w;$('nop').disabled=!w&&!N.aim;$('tx').disabled=$('go').disabled=!on||w;$('tx').placeholder=w?'Primero responde Sí o No':'Escribe tu pregunta';$('quick').classList.toggle('w',w&&!N.aim);
 }
-$('nop').onclick=()=>{if(N.aim){N.aim=null;aimUI();draw()}else say('No')};
+$('nop').onclick=()=>{if(N.aim){N.aim=null;aimUI();draw()}else say('No',true)};
 $('gs').onclick=()=>{
  if(N.over){N.r++;fresh();note('Empezaste una partida nueva.');draw();return}
  if(!N.aim){N.aim=true;aimUI();draw();return}
@@ -180,7 +185,7 @@ function peers(all){
  if((d.r|0)>N.r){N.r=d.r|0;fresh();note(N.name+' empezó una partida nueva.');draw()}
  if(d.to===N.sid){
   let add=false;const seen=new Set(N.log.filter(m=>m.k==='o').map(m=>m.i));
-  for(const m of Array.isArray(d.msgs)?d.msgs.slice(-12):[]){if(!Number.isInteger(m?.i)||typeof m.x!=='string'||seen.has(m.i))continue;const t=Number.isFinite(m.t)?Math.min(m.t,Date.now()+6e4):Date.now();N.clock=Math.max(N.clock,t);N.log.push({k:'o',i:m.i,t,x:m.x.slice(0,160)});add=true}
+  for(const m of Array.isArray(d.msgs)?d.msgs.slice(-12):[]){if(!Number.isInteger(m?.i)||typeof m.x!=='string'||seen.has(m.i)||m.r!==N.r)continue;const t=Number.isFinite(m.t)?Math.min(m.t,Date.now()+6e4):Date.now();N.clock=Math.max(N.clock,t);N.log.push({k:'o',i:m.i,t,x:m.x.slice(0,160),a:m.a===true});add=true}
   if(add)chat();
   const g=d.guess;// el rival intenta adivinar: respondo sin mostrar mi carta
   if(loaded&&g&&g.r===N.r&&Number.isFinite(g.q)&&g.q!==N.done&&!N.over){const c=P.find(p=>p.id===g.id);if(c){N.done=g.q;const ok=g.id===s.secret;N.ans={q:g.q,ok};note(ok?N.name+' adivinó: eras '+c.name+'.':N.name+' creyó que eras '+c.name+' y falló.',ok?'w':'s');if(ok)N.over=true}}
@@ -202,6 +207,7 @@ function got(docs){
  P=docs.map(d=>({...d.data(),id:d.id})).filter(p=>p.name&&(p.asset||p.file)).sort((a,b)=>(a.order||0)-(b.order||0));
  const ids=new Set(P.map(p=>p.id));loaded=true;
  s.down=s.down.filter(i=>ids.has(i));if(!ids.has(s.secret)){s.secret=rand();show=false}
+ if(!s.order)s.order=mix(P.map(p=>p.id));sorted();
  const n=JSON.stringify(P);if(n!==sig){sig=n;board()}
  if(!on1){on1=true;online()}
 }
@@ -258,12 +264,12 @@ async function make3d(){
  const q=document.createElement('canvas');q.width=q.height=256;{const g=q.getContext('2d');g.fillStyle='#17303d';g.font='600 220px Fredoka,"Trebuchet MS",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',128,140)}
  const qt=new T.CanvasTexture(q);qt.encoding=T.sRGBEncoding;const qm=new T.MeshStandardMaterial({map:qt,transparent:true,roughness:.5});
  function marco(p){const g=new T.Group(),m=gold.clone();mesh(geo.marco,m,0,0,0,g);const f=new T.Mesh(face,p);f.position.set(0,30.2,-1.2);f.receiveShadow=true;g.add(f);return{g,m,f}}
- function build(){
+ function build(up){
   tiles.forEach(t=>t.m.dispose());tiles=[];while(G.children.length)G.remove(G.children[0]);
   parts=Math.max(1,Math.ceil(P.length/16));
   for(let b=0;b<parts;b++){mesh(geo.bandeja,blue,0,0,-b*(LARGO+6));for(let r=0;r<4;r++)mesh(rod,white,.5,5.8,Z0-r*FILA-b*(LARGO+6)).castShadow=false}
   P.forEach((p,i)=>{const b=Math.floor(i/16),r=3-Math.floor(i%16/4),t=marco(card(p));t.g.position.set((i%4-1.5)*50,5.8,Z0-r*FILA-b*(LARGO+6));G.add(t.g);
-   t.g.rotation.x=s.down.includes(p.id)?DOWN:UP;Object.assign(t,{id:p.id,to:t.g.rotation.x,v:0});t.g.traverse(o=>o.userData.i=i);tiles.push(t)});
+   t.g.rotation.x=up||s.down.includes(p.id)?DOWN:UP;Object.assign(t,{id:p.id,to:t.g.rotation.x,v:0});t.g.traverse(o=>o.userData.i=i);tiles.push(t)});
   mesh(geo.soporte,blue,0,0,LARGO/2+34);
   const o=new T.Group();o.position.set(0,6.6,LARGO/2+37.48);o.rotation.x=-LEAN;G.add(o);sec=marco(qm);sec.o=o;o.add(sec.g);
   const e=new T.Mesh(new T.PlaneGeometry(30,30),qm);e.position.set(0,29,-2.56);e.rotation.y=Math.PI;sec.g.add(e);
@@ -304,7 +310,7 @@ async function make3d(){
 async function boot(d){
  make3d().then(t=>{three=t;if(t){t.build();t.sync()}}).catch(()=>{three=null;document.body.classList.remove('d3')});
  let v=d;if(!v?.secret)try{v=JSON.parse(sessionStorage.getItem(KEY))}catch{}
- if(v&&Array.isArray(v.down))s={down:v.down.slice(),secret:v.secret};
+ if(v&&Array.isArray(v.down))s={down:v.down.slice(),secret:v.secret,order:Array.isArray(v.order)?v.order:null};
  board();
  const bad=()=>{if(!loaded)$('msg').textContent='No se pudieron cargar los personajes. Revisa tu conexión y recarga la página.'};
  const t=setTimeout(bad,10000);
