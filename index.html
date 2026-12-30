@@ -102,7 +102,7 @@ input:focus-visible{outline:4px solid #d8492f;outline-offset:2px}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(720deg)}}
 @media (prefers-reduced-motion:reduce){#win i{display:none}}
 </style>
-<div id="win" role="dialog" aria-modal="true" aria-labelledby="wh" hidden><div id="conf" aria-hidden="true"></div><div id="card"><h2 id="wh"></h2><p id="wp"></p><img id="wi" alt="Camilo sonríe con un cartel que dice Aprobado"><div class="acts"><button class="b hot" id="wa">Jugar otra</button><button class="b" id="wc">Ver el tablero</button></div></div></div>
+<div id="win" role="dialog" aria-modal="true" aria-labelledby="wh" hidden><div id="conf" aria-hidden="true"></div><div id="card"><h2 id="wh"></h2><p id="wp"></p><img id="wi" alt="Camilo sonríe detrás de una cinta que dice Felicitaciones"><div class="acts"><button class="b hot" id="wa">Jugar otra</button><button class="b" id="wc">Ver el tablero</button></div></div></div>
 <div id="intro"><div id="box"><form id="join"><h2>Adivina quién</h2><label for="nm">Tu nombre</label><input type="text" id="nm" maxlength="20" autocomplete="nickname" required><button class="b hot" id="in">Iniciar juego</button></form>
 <div id="wait" hidden><h2>Buscando a otro jugador...</h2><p id="wt" role="status"></p><button class="b" id="out">Cambiar mi nombre</button></div><p id="ie" role="alert"></p></div></div>
 </main>
@@ -160,9 +160,9 @@ function chat(){
  L.replaceChildren(...N.log.map(m=>{const p=document.createElement('p');p.className=m.k==='o'?'':m.k;p.textContent=m.x;return p}));L.scrollTop=1e6}
 function note(x,k='s'){N.log.push({k,t:stamp(),x});chat();keep()}
 // Celebración para quien gana
-const FESTEJO='camilo-gana.webp';
+const FESTEJO='camilo-gana2.webp';
 function win(quien){
- $('wh').textContent='¡Felicitaciones, '+N.me+'!';$('wp').textContent=quien?'Adivinaste: era '+quien+'.':'Adivinaste.';$('wi').src=FESTEJO;
+ $('wh').textContent='¡Ganaste, '+N.me+'!';$('wp').textContent=quien?'Adivinaste: era '+quien+'.':'Adivinaste.';$('wi').src=FESTEJO;
  $('conf').innerHTML=Array.from({length:36},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#f2c14e','#d8492f','#3f93b3','#fbf7ee'][i%4]};--dx:${Math.random()*120-60}px;animation-duration:${2.6+Math.random()*2.4}s;animation-delay:-${Math.random()*4}s"></i>`).join('');
  $('win').hidden=false;$('wa').focus()}
 const shut=()=>{$('win').hidden=true;$('conf').innerHTML=''};
