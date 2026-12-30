@@ -1,0 +1,34 @@
+# Adivina quién
+
+Juego web para dos personas, con tablero en 3D y chat.
+
+Para jugar: https://cmas-udd.github.io/adivinaquien/
+
+## Cómo se juega
+
+1. Cada jugador abre la página, pone su nombre y toca "Iniciar juego".
+2. Cuando están los dos, la partida empieza sola y a cada uno le toca un personaje al azar.
+3. Se hacen preguntas de sí o no por el chat y se bajan las fichas que no calzan.
+4. Para arriesgarse, se toca "Adivinar", se elige a la persona y se confirma.
+
+Hay una sola sala: juegan dos personas a la vez.
+
+## Archivos
+
+- `index.html`: el juego
+- `online.js`: la conexión entre los dos jugadores (WebRTC con PeerJS)
+- `personajes.json`: nombres y fotos. Para cambiar a alguien, se edita aquí
+- `fotos/`: una foto por personaje, de 440 x 521 píxeles
+- `piezas.json`: las piezas del tablero, sacadas del modelo para imprimir en 3D
+
+## Probar en el computador
+
+```
+python3 -m http.server 8000
+```
+
+Luego abrir http://localhost:8000 en dos pestañas.
+
+## Privacidad
+
+Las fotos son de personas reales que aceptaron aparecer. Si alguien quiere salir, se borra su foto y su línea en `personajes.json`.

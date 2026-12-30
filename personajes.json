@@ -1,0 +1,18 @@
+[
+ {"id": "marcos", "name": "Marcos", "file": "fotos/p01.jpg"},
+ {"id": "chris", "name": "Chris", "file": "fotos/p02.jpg"},
+ {"id": "javiera", "name": "Javiera", "file": "fotos/p03.jpg"},
+ {"id": "camilo", "name": "Camilo", "file": "fotos/p04.jpg"},
+ {"id": "alejandro", "name": "Alejandro", "file": "fotos/p05.jpg"},
+ {"id": "bruno", "name": "Bruno", "file": "fotos/p06.jpg"},
+ {"id": "tamara", "name": "Tamara", "file": "fotos/p07.jpg"},
+ {"id": "carlos", "name": "Carlos", "file": "fotos/p08.jpg"},
+ {"id": "nicolas", "name": "Nicolás", "file": "fotos/p09.jpg"},
+ {"id": "pancho", "name": "Pancho", "file": "fotos/p10.jpg"},
+ {"id": "caro", "name": "Caro", "file": "fotos/p11.jpg"},
+ {"id": "pablo", "name": "Pablo", "file": "fotos/p12.jpg"},
+ {"id": "zoe", "name": "Zoe", "file": "fotos/p13.jpg"},
+ {"id": "alonso", "name": "Alonso", "file": "fotos/p14.jpg"},
+ {"id": "seba-adonay", "name": "Seba Adonay", "file": "fotos/p15.jpg"},
+ {"id": "pato", "name": "Pato", "file": "fotos/p16.jpg"}
+]

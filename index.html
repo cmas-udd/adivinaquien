@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adivina quién</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Juego web tipo Adivina quién con fotos de personajes, para dos jugadores en línea, con chat para preguntar y responder. Cada uno pone su nombre e inicia el juego para conectarse. Se sortea al azar un personaje secreto y se tocan las fichas para bajarlas. Escena 3D realista de un tablero azul sobre una mesa de madera, con marcos amarillos que se abaten y un soporte para la carta secreta. Guess who game, juego de mesa, descartar personajes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6c64f,#173646);--ink:light-dark(#17303d,#fdf3d8);--tray:light-dark(#2f6f8f,#245a75);--deep:light-dark(#1f5069,#12303f);--card:#fbf7ee;--hot:#d8492f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Fredoka,"Trebuchet MS",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:auto;padding:20px 16px 40px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;font-weight:600}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:0;border-radius:12px}
+button:focus-visible{outline:4px solid var(--hot);outline-offset:3px}
+.b{background:var(--deep);color:#fff;padding:0 18px}.b.hot{background:#c23f27}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><canvas id="gl" aria-hidden="true"></canvas><main>
+<style>
+#gl{display:none;position:absolute;inset:0 0 auto;width:calc(100% - var(--side));height:calc(var(--H) - var(--bot));touch-action:pan-y;cursor:grab}
+#gl.on{cursor:pointer}
+:root{--H:max(620px,100svh);--side:0px;--bot:clamp(240px,37svh,340px)}
+@media(min-width:900px){:root{--side:330px;--bot:0px}}
+.d3 #gl{display:block}.d3{background:#50311f;color:#fff6e2}
+.d3 main{max-width:none;padding-top:0}
+.d3 #hud{position:relative;margin:0 var(--side) calc(var(--H) - 92px) 0;height:92px;padding-top:16px;align-items:start;flex-wrap:nowrap;pointer-events:none;text-shadow:0 1px 8px #2a1408}
+.d3 #hud button{pointer-events:auto;text-shadow:none;flex:none}.d3 h1{font-size:clamp(26px,5vw,42px)}
+.d3 #chat{position:absolute;right:0;left:0;top:calc(var(--H) - var(--bot));height:var(--bot);margin:0;border-radius:18px 18px 0 0}
+@media(min-width:900px){.d3 #chat{left:auto;top:0;width:var(--side);height:var(--H);border-radius:0}}
+.d3 #me,.d3 #tray{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0}
+</style>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:16px}
+#msg{min-height:1.45em;margin-top:6px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<header id="hud"><div><h1>Adivina quién</h1><p id="msg" role="status">Cargando personajes...</p></div>
+<div class="acts"><button class="b hot" id="new">Partida nueva</button></div></header>
+<style>
+#me{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:18px}
+#sec{aspect-ratio:1/1.45;width:100%;position:relative;padding:0;background:none}
+#sec .f.q{display:grid;place-items:center;background:var(--hot);color:#fff;font-size:40px}
+h2{font-size:24px;line-height:1.1;margin:0 0 6px;font-weight:600}
+#sec .f span:not(:only-child){font-size:13px}
+</style>
+<section id="me"><button id="sec" aria-label="Ver u ocultar mi personaje secreto"></button>
+<div><h2>Tu personaje secreto</h2><p>Toca la carta para verla o esconderla.</p>
+</div></section>
+<style>
+#tray{background:var(--tray);border-radius:22px;padding:clamp(8px,2vw,18px);box-shadow:inset 0 0 0 5px var(--deep),0 10px 0 var(--deep);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.5vw,14px)}
+.slot{aspect-ratio:1/1.45;background:var(--deep);border-radius:12px;perspective:700px}
+.slot.no{display:grid;place-items:center;color:#ffffff8c;font-size:clamp(24px,6vw,44px)}
+.t{width:100%;height:100%;padding:0;background:none;position:relative;display:block;transform-style:preserve-3d;transition:transform .35s;border-radius:12px}
+.t.down{transform:rotateX(-180deg)}
+.f{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;background:#f2c14e;padding:5%;display:flex;flex-direction:column;overflow:hidden}
+.f img{width:100%;flex:1;min-height:0;object-fit:cover;object-position:50% 25%;border-radius:7px;display:block;filter:grayscale(1)}
+.f span{color:#17303d;font-size:clamp(13px,2.2vw,17px);line-height:1.2;padding-top:4%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k{transform:rotateX(180deg);background:#c9962c;box-shadow:inset 0 0 0 4px #ab7c1d}
+</style>
+<section id="tray" aria-label="Tablero de personajes"></section>
+<style>
+input[type=text]{font:inherit;font-size:16px;color:#17303d;background:#fff;box-shadow:inset 0 0 0 2px #cfc4ad;border:0;border-radius:10px;min-height:44px;padding:0 12px;width:100%;flex:1}
+input:focus-visible{outline:4px solid #d8492f;outline-offset:2px}
+#chat{background:#fbf7ee;color:#17303d;border-radius:18px;margin-top:24px;height:380px;display:flex;flex-direction:column;padding:12px 14px;gap:8px}
+#who{font-weight:600;line-height:1.25;display:flex;gap:8px;align-items:center}
+#who::before{content:"";width:11px;height:11px;border-radius:50%;background:#b9ad98;flex:none}#who.on::before{background:#2e9e5b}
+#log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:5px;overscroll-behavior:contain}
+#log p{max-width:85%;padding:6px 12px;border-radius:14px;overflow-wrap:anywhere;line-height:1.3;background:#e7dfcd;align-self:flex-start}
+#log p.m{background:#2f6f8f;color:#fff;align-self:flex-end}
+#log p.s{background:none;color:#5d5443;align-self:center;text-align:center;font-size:14px;max-width:100%;padding:2px 6px}
+#log p.w{background:#f2c14e;color:#17303d;font-size:18px;font-weight:600;align-self:stretch;text-align:center;max-width:100%;padding:10px}
+#quick,#send{display:flex;gap:8px}#quick button{flex:1;background:#e7dfcd;color:#17303d;padding:0 8px;min-height:40px}
+#quick .b.hot{background:#c23f27;color:#fff;flex:1.6}
+#send .b{flex:none}
+#chat button:disabled,#chat input:disabled{opacity:.5;cursor:default}
+</style>
+<section id="chat" aria-label="Chat de la partida"><div id="who" role="status">Conectando...</div><div id="log" role="log" aria-live="polite"></div>
+<div id="quick"><button id="yes" disabled>Sí</button><button id="nop" disabled>No</button><button class="b hot" id="gs" disabled>Adivinar</button></div>
+<form id="send"><input type="text" id="tx" maxlength="160" placeholder="Escribe tu pregunta" aria-label="Mensaje" autocomplete="off" disabled><button class="b" id="go" disabled>Enviar</button></form></section>
+<style>
+#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:#2a1408a6}
+#intro[hidden],#join[hidden],#wait[hidden]{display:none}
+#box{background:#f2c14e;color:#17303d;border-radius:22px;padding:28px 24px;width:min(100%,380px);box-shadow:0 18px 50px #0008}
+#box h2{font-size:34px;margin-bottom:14px}#box label{display:block;margin-bottom:6px}
+#box .b{width:100%;margin-top:12px;min-height:50px;font-size:18px}#box .b:disabled{opacity:.6}
+#ie:not(:empty){margin-top:10px}
+#wait h2{font-size:26px;margin-bottom:8px}
+</style>
+<div id="intro"><div id="box"><form id="join"><h2>Adivina quién</h2><label for="nm">Tu nombre</label><input type="text" id="nm" maxlength="20" autocomplete="nickname" required><button class="b hot" id="in">Iniciar juego</button></form>
+<div id="wait" hidden><h2>Buscando a otro jugador...</h2><p id="wt" role="status"></p><button class="b" id="out">Cambiar mi nombre</button></div><p id="ie" role="alert"></p></div></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="online.js"></script>
+<script>{
+let three=null,on1=false,P=[],db=null,s={down:[],secret:null},show=false,loaded=false,sig='';
+const KEY='adivina-v3',$=i=>document.getElementById(i);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const src=p=>p.asset?'/_blob/'+encodeURIComponent(p.asset):esc(p.file);
+const rand=no=>{const o=P.filter(p=>p.id!==no);return (o[Math.floor(Math.random()*o.length)]||P[0])?.id??null};
+const face=p=>`<span class="f"><img src="${src(p)}" alt=""><span>${esc(p.name)}</span></span>`;
+function board(){
+ const n=Math.max(16,Math.ceil(P.length/4)*4);
+ $('tray').innerHTML=P.map((p,i)=>`<div class="slot"><button class="t" data-i="${i}">${face(p)}<span class="f k"></span></button></div>`).join('')+'<div class="slot no" aria-hidden="true">?</div>'.repeat(n-P.length);
+ three?.build();draw();
+}
+function draw(){
+ $('tray').querySelectorAll('.t').forEach(b=>{const p=P[b.dataset.i],d=s.down.includes(p.id);b.classList.toggle('down',d);b.setAttribute('aria-pressed',d);b.setAttribute('aria-label',p.name+(d?', descartado':', en juego'))});
+ const left=P.filter(p=>!s.down.includes(p.id)),me=P.find(p=>p.id===s.secret);
+ if(loaded)$('msg').textContent=!P.length?'Todavía no hay personajes.':N.aim===true?'Toca a quien crees que es.':left.length===1?`Solo queda ${left[0].name}. Es hora de adivinar.`:left.length?`Quedan ${left.length} de ${P.length} personajes.`:'Bajaste a todos. Levanta a alguno para seguir.';
+ 
+ $('sec').innerHTML=show&&me?face(me):'<span class="f q">?</span>';
+ three?.sync();pub();
+ if(loaded)try{sessionStorage.setItem(KEY,JSON.stringify(s))}catch{}
+}
+$('tray').onclick=e=>{const b=e.target.closest('.t');if(!b)return;toggle(P[b.dataset.i].id)};
+function toggle(i){if(N.aim){N.aim=i;aimUI();return}s.down=s.down.includes(i)?s.down.filter(x=>x!==i):[...s.down,i];draw()}
+function fresh(){s={down:[],secret:rand()};show=false;N.aim=null;N.guess=null;N.over=false;aimUI()}
+let sure=0;
+$('new').onclick=()=>{
+ if(N.opp&&!N.over&&!sure){$('new').textContent='¿Seguro?';sure=setTimeout(()=>{sure=0;$('new').textContent='Partida nueva'},3000);return}
+ clearTimeout(sure);sure=0;$('new').textContent='Partida nueva';N.r++;fresh();note('Empezaste una partida nueva.');draw()};
+$('sec').onclick=()=>{show=!show;draw()};
+
+// Partida en línea: cada jugador publica su estado y su chat en la sala. Nunca se publica el personaje secreto.
+const NK='adivina-net';
+const N={room:null,opp:null,sid:Math.random().toString(36).slice(2,12),psid:null,r:0,n:0,clock:0,log:[],guess:null,ans:null,done:0,over:false,aim:null,name:'Rival',me:'',on:false,met:false,state:'Todavía no inicias el juego.'};
+try{const o=JSON.parse(sessionStorage.getItem(NK));if(o?.sid)Object.assign(N,o)}catch{}
+const keep=()=>{const{sid,psid,r,n,clock,log,guess,ans,done,over,me,on,met,name}=N;try{sessionStorage.setItem(NK,JSON.stringify({sid,psid,r,n,clock,log:log.slice(-120),guess,ans,done,over,me,on,met,name}))}catch{}};
+const stamp=()=>N.clock=Math.max(Date.now(),N.clock+1);
+let sent='';
+function pub(){
+ keep();if(!N.room||!N.on)return;
+ let msgs=N.log.filter(m=>m.k==='m'&&m.to===N.psid).slice(-12).map(({i,t,x})=>({i,t,x}));
+ const size=()=>new TextEncoder().encode(JSON.stringify(msgs)).length;while(size()>2800)msgs=msgs.slice(1);
+ const o={sid:N.sid,name:N.me,con:N.opp?.peer??null,to:N.psid,r:N.r,left:P.length-s.down.length,msgs,guess:N.guess,ans:N.ans},j=JSON.stringify(o);
+ if(j!==sent){sent=j;N.room.presence(o).catch(()=>{sent=''})}
+}
+function chat(){
+ const L=$('log');N.log.sort((a,b)=>a.t-b.t);
+ L.replaceChildren(...N.log.map(m=>{const p=document.createElement('p');p.className=m.k==='o'?'':m.k;p.textContent=m.x;return p}));L.scrollTop=1e6}
+function note(x,k='s'){N.log.push({k,t:stamp(),x});chat();keep()}
+function say(x){x=x.trim().slice(0,160);if(!x||!N.opp)return;N.log.push({k:'m',i:++N.n,t:stamp(),x,to:N.psid});chat();pub()}
+$('send').onsubmit=e=>{e.preventDefault();say($('tx').value);$('tx').value='';$('tx').focus()};
+new ResizeObserver(()=>$('log').scrollTop=1e6).observe($('log'));
+$('yes').onclick=()=>say('Sí');
+function aimUI(){
+ const c=P.find(p=>p.id===N.aim),on=!!N.opp;
+ $('gs').textContent=N.over?'Jugar otra':N.guess?'Esperando...':c?'¿Es '+c.name+'?':N.aim?'Elige a alguien':'Adivinar';
+ $('nop').textContent=N.aim?'Cancelar':'No';$('yes').hidden=!!N.aim;
+ $('gs').disabled=!on||!!N.guess&&!N.over||N.aim===true;$('yes').disabled=$('nop').disabled=$('tx').disabled=$('go').disabled=!on;
+}
+$('nop').onclick=()=>{if(N.aim){N.aim=null;aimUI();draw()}else say('No')};
+$('gs').onclick=()=>{
+ if(N.over){N.r++;fresh();note('Empezaste una partida nueva.');draw();return}
+ if(!N.aim){N.aim=true;aimUI();draw();return}
+ const c=P.find(p=>p.id===N.aim);if(!c)return;N.aim=null;N.guess={q:stamp(),r:N.r,id:c.id};note('Dijiste que es '+c.name+'.');aimUI();draw()};
+function status(){$('who').textContent=N.opp?'Juegas con '+N.name+(Number.isFinite(N.opp.presence.left)?'. Le quedan '+N.opp.presence.left:''):N.state;$('who').className=N.opp?'on':'';aimUI();
+ $('intro').hidden=N.on&&(!!N.opp||N.met);$('join').hidden=N.on;$('wait').hidden=!N.on;
+ $('wt').textContent=N.state.startsWith('Ya hay')?N.state:N.room?N.me+', la partida empieza sola cuando entre alguien más.':'Conectando...';
+ $('ie').textContent=N.dead?N.state:'';$('in').disabled=!!N.dead}
+try{$('nm').value=N.me||localStorage.getItem('adivina-nombre')||''}catch{}
+$('join').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim().slice(0,20);if(!v)return;N.me=v;N.on=true;N.met=false;N.state='Esperando a otro jugador...';try{localStorage.setItem('adivina-nombre',v)}catch{}
+ if(document.activeElement)document.activeElement.blur();status();pub();peers(seenPeers)};
+$('out').onclick=()=>{N.on=false;sent='';const o={};for(const k of['sid','name','con','to','r','left','msgs','guess','ans'])o[k]=null;N.room?.presence(o).catch(()=>{});N.state='Todavía no inicias el juego.';status();$('nm').focus()};
+let seenPeers=[];
+function peers(all){
+ seenPeers=all;if(!N.on)return;
+ const O=all.filter(p=>p.kind==='viewer'&&!p.sameTab&&typeof p.presence.sid==='string'&&p.presence.sid!==N.sid),me=all.find(p=>p.sameTab)?.peer;if(!me)return;
+ const free=p=>p.presence.con==null||p.presence.con===me,was=N.opp;
+ let o=was&&O.find(p=>p.peer===was.peer&&free(p));
+ if(o?.isMe){const q=O.find(p=>!p.isMe&&free(p));if(q)o=q}
+ if(!o)o=O.filter(free).sort((a,b)=>(b.presence.sid===N.psid)-(a.presence.sid===N.psid)||(b.presence.con===me)-(a.presence.con===me)||a.isMe-b.isMe||(a.peer<b.peer?-1:1))[0]||null;
+ N.opp=o;N.state=O.length&&!o?'Ya hay dos personas jugando. Espera tu turno.':'Esperando a otro jugador...';
+ if(!o){if(was)note(N.name+' se desconectó.');status();pub();return}
+ const d=o.presence;N.name=(typeof d.name==='string'&&d.name.trim().slice(0,20))||'Rival';
+ if(d.sid!==N.psid){N.psid=d.sid;N.log=[];N.guess=N.ans=null;N.done=0;N.met=true;if(loaded)fresh();N.r=Math.max(N.r,d.r|0);note('Conectado con '+N.name+'. Pregunta algo de sí o no.');draw()}
+ else if(!was)note(N.name+' está en la partida.');
+ if((d.r|0)>N.r){N.r=d.r|0;fresh();note(N.name+' empezó una partida nueva.');draw()}
+ if(d.to===N.sid){
+  let add=false;const seen=new Set(N.log.filter(m=>m.k==='o').map(m=>m.i));
+  for(const m of Array.isArray(d.msgs)?d.msgs.slice(-12):[]){if(!Number.isInteger(m?.i)||typeof m.x!=='string'||seen.has(m.i))continue;const t=Number.isFinite(m.t)?Math.min(m.t,Date.now()+6e4):Date.now();N.clock=Math.max(N.clock,t);N.log.push({k:'o',i:m.i,t,x:m.x.slice(0,160)});add=true}
+  if(add)chat();
+  const g=d.guess;// el rival intenta adivinar: respondo sin mostrar mi carta
+  if(loaded&&g&&g.r===N.r&&Number.isFinite(g.q)&&g.q!==N.done&&!N.over){const c=P.find(p=>p.id===g.id);if(c){N.done=g.q;const ok=g.id===s.secret;N.ans={q:g.q,ok};note(ok?N.name+' adivinó: eras '+c.name+'.':N.name+' creyó que eras '+c.name+' y falló.',ok?'w':'s');if(ok)N.over=true}}
+  const a=d.ans;
+  if(a&&N.guess&&a.q===N.guess.q){const c=P.find(p=>p.id===N.guess.id);N.guess=null;if(a.ok===true){N.over=true;note('¡Ganaste! Era '+(c?.name||'tu elección')+'.','w')}else{if(c&&!s.down.includes(c.id))s.down.push(c.id);note((c?.name||'Esa persona')+' no es. Sigue preguntando.');draw()}}
+ }
+ status();pub();
+}
+async function online(){
+ chat();status();
+ const dead=()=>{N.dead=true;N.room=null;N.opp=null;N.state='No se pudo iniciar el juego en línea. Revisa tu conexión y recarga la página.';status()};
+ const c=window.claude;if(!c?.use)return dead();
+ const R=await c.use('room');if(!R)return dead();
+ N.room=R;if(N.on)N.state='Esperando a otro jugador...';status();pub();
+ R.onPeers(e=>peers(e.peers),dead);
+}
+
+function got(docs){
+ P=docs.map(d=>({...d.data(),id:d.id})).filter(p=>p.name&&(p.asset||p.file)).sort((a,b)=>(a.order||0)-(b.order||0));
+ const ids=new Set(P.map(p=>p.id));loaded=true;
+ s.down=s.down.filter(i=>ids.has(i));if(!ids.has(s.secret)){s.secret=rand();show=false}
+ const n=JSON.stringify(P);if(n!==sig){sig=n;board()}
+ if(!on1){on1=true;online()}
+}
+// Escena 3D con las mismas piezas del modelo para imprimir. Si el equipo no puede, queda el tablero plano.
+async function make3d(){
+ const T=window.THREE,c=$('gl');if(!T)return null;
+ const bin=t=>Uint8Array.from(atob(t),x=>x.charCodeAt(0)).buffer;
+ const raw=await(await fetch('piezas.json')).json(),geo={};
+ for(const k in raw){const p=new Int16Array(bin(raw[k][0])),n=new Int8Array(bin(raw[k][1])),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(p,v=>v/100),3));g.setAttribute('normal',new T.BufferAttribute(Float32Array.from(n,v=>v/127),3));geo[k]=g}
+ // Fichas 14 mm más altas que las del modelo, y el tablero alargado a la par
+ const MAS=14,LARGO=205+4*MAS,FILA=50+MAS,Z0=69,stretch=(g,f)=>{const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,f(a.getY(i)))};
+ stretch(geo.marco,y=>y>20?y+MAS:y);stretch(geo.bandeja,y=>y+MAS*([-81,-31,19,69].filter(k=>k<y).length-2));
+ geo.marco.translate(0,0,-2.5);geo.bandeja.rotateX(-Math.PI/2);geo.soporte.rotateX(-Math.PI/2);
+ const R=new T.WebGLRenderer({canvas:c,antialias:true});
+ const LEAN=12*Math.PI/180,UP=-LEAN,DOWN=Math.PI/2,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+ const S=new T.Scene(),cam=new T.PerspectiveCamera(30,1,40,5000),G=new T.Group();S.add(G);
+ const lin=x=>new T.Color(x).convertSRGBToLinear();
+ S.background=lin('#50311f');S.fog=new T.Fog(S.background,900,2600);
+ S.add(new T.HemisphereLight(0xfff4e6,0x5a3a28,.3));
+ const sun=new T.DirectionalLight(0xffe9cc,.95);sun.position.set(-260,330,-60);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.4;sun.shadow.radius=4;
+ Object.assign(sun.shadow.camera,{left:-300,right:300,top:300,bottom:-300,near:50,far:1000});S.add(sun);
+ const fill=new T.DirectionalLight(0xdbe8ff,.26);fill.position.set(160,200,320);S.add(fill);
+ // Reflejo suave de una ventana
+ const env=document.createElement('canvas');env.width=256;env.height=128;{const g=env.getContext('2d'),l=g.createLinearGradient(0,0,0,128);l.addColorStop(0,'#cfc6b8');l.addColorStop(.5,'#8f7f70');l.addColorStop(1,'#4a3022');g.fillStyle=l;g.fillRect(0,0,256,128);g.fillStyle='#fff';g.fillRect(30,18,46,34);g.fillRect(150,14,30,26)}
+ const et=new T.CanvasTexture(env);et.mapping=T.EquirectangularReflectionMapping;et.encoding=T.sRGBEncoding;const pm=new T.PMREMGenerator(R);S.environment=pm.fromEquirectangular(et).texture;pm.dispose();
+ const mat=(x,q=.48,e=.35)=>new T.MeshStandardMaterial({color:lin(x),roughness:q,envMapIntensity:e});
+ const blue=mat('#2f6f8f'),gold=mat('#f2c14e',.45),white=mat('#ece8de',.35),mugm=mat('#ded8cb',.22,.7);
+ // Mesa de madera
+ const wc=document.createElement('canvas');wc.width=wc.height=1024;{const g=wc.getContext('2d');let sd=7;const rn=()=>(sd=sd*16807%2147483647)/2147483647;
+  for(let b=0;b<4;b++){const y=b*256;g.fillStyle=['#7a4e33','#704629','#80543a','#744a30'][b];g.fillRect(0,y,1024,256);
+   for(let i=0;i<150;i++){const y0=y+rn()*256,m=rn()*7;g.strokeStyle=rn()<.6?`rgba(45,22,10,${.05+rn()*.16})`:`rgba(205,150,105,${.04+rn()*.1})`;g.lineWidth=.6+rn()*2.2;g.beginPath();for(let x=0;x<=1024;x+=32)g.lineTo(x,Math.min(y+255,Math.max(y+1,y0+Math.sin(x/1024*Math.PI*2+b)*m)));g.stroke()}
+   g.fillStyle='rgba(25,11,4,.6)';g.fillRect(0,y,1024,2)}}
+ const wt=new T.CanvasTexture(wc);wt.encoding=T.sRGBEncoding;wt.wrapS=wt.wrapT=T.RepeatWrapping;wt.repeat.set(6,9);wt.anisotropy=R.capabilities.getMaxAnisotropy();
+ const table=new T.Mesh(new T.PlaneGeometry(5000,5000).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:wt,roughness:.5,envMapIntensity:.25}));table.position.y=-.05;table.receiveShadow=true;S.add(table);
+ const mesh=(g,m,x,y,z,p=G)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o};
+ // Taza de café
+ {const L=[[0,0],[30,0],[33,3],[39,40],[41,88],[40,90],[38,88],[36,40],[31,8],[0,6]].map(p=>new T.Vector2(...p)),m=new T.Group();m.position.set(176,0,-78);S.add(m);
+  mesh(new T.LatheGeometry(L,56),mugm,0,0,0,m);const h=mesh(new T.TorusGeometry(24,5,14,32,Math.PI*1.12),mugm,36,46,0,m);h.rotation.z=-Math.PI/2-.18;
+  const k=mesh(new T.CircleGeometry(37.5,48).rotateX(-Math.PI/2),mat('#2b1409',.12,.9),0,76,0,m);k.castShadow=false}
+ const rod=new T.CylinderGeometry(.875,.875,201,12).rotateZ(Math.PI/2),face=new T.PlaneGeometry(38,52);
+ let tiles=[],sec=null,parts=1,az=innerWidth<560?-.14:-.28,el=.98,raf=0,W=0,H=0,turn=0,tv=0;
+ const cards=new Map();
+ function card(p){
+  const key=p.name+'|'+(p.asset||p.file);if(cards.has(key))return cards.get(key);
+  const k=document.createElement('canvas');k.width=440;k.height=602;const g=k.getContext('2d'),w=440,ph=521,tex=new T.CanvasTexture(k);tex.encoding=T.sRGBEncoding;tex.anisotropy=R.capabilities.getMaxAnisotropy();
+  const text=()=>{g.fillStyle='#fbf7ee';g.fillRect(0,ph,w,81);g.fillStyle='#17303d';g.textAlign='center';g.textBaseline='middle';let z=66;do g.font=`600 ${z}px Fredoka,"Trebuchet MS",sans-serif`;while(g.measureText(p.name).width>w-70&&--z>24);g.fillText(p.name,w/2,ph+40);tex.needsUpdate=true;ask()};
+  g.fillStyle='#fbf7ee';g.fillRect(0,0,w,k.height);text();
+  const i=new Image();i.onload=()=>{const q=Math.min(i.width,i.height*w/ph);g.drawImage(i,(i.width-q)/2,0,q,q*ph/w,0,0,w,ph);
+   try{const d=g.getImageData(0,0,w,ph),a=d.data;for(let n=0;n<a.length;n+=4)a[n]=a[n+1]=a[n+2]=.3*a[n]+.59*a[n+1]+.11*a[n+2];g.putImageData(d,0,0)}catch{}text()};
+  i.src=p.asset?'/_blob/'+encodeURIComponent(p.asset):p.file;document.fonts?.load?.('600 40px Fredoka').then(text,()=>{});
+  const m=new T.MeshStandardMaterial({map:tex,roughness:.75,envMapIntensity:.25,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.42});cards.set(key,m);return m;
+ }
+ const q=document.createElement('canvas');q.width=q.height=256;{const g=q.getContext('2d');g.fillStyle='#17303d';g.font='600 220px Fredoka,"Trebuchet MS",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',128,140)}
+ const qt=new T.CanvasTexture(q);qt.encoding=T.sRGBEncoding;const qm=new T.MeshStandardMaterial({map:qt,transparent:true,roughness:.5});
+ function marco(p){const g=new T.Group(),m=gold.clone();mesh(geo.marco,m,0,0,0,g);const f=new T.Mesh(face,p);f.position.set(0,30.2,-1.2);f.receiveShadow=true;g.add(f);return{g,m,f}}
+ function build(){
+  tiles.forEach(t=>t.m.dispose());tiles=[];while(G.children.length)G.remove(G.children[0]);
+  parts=Math.max(1,Math.ceil(P.length/16));
+  for(let b=0;b<parts;b++){mesh(geo.bandeja,blue,0,0,-b*(LARGO+6));for(let r=0;r<4;r++)mesh(rod,white,.5,5.8,Z0-r*FILA-b*(LARGO+6)).castShadow=false}
+  P.forEach((p,i)=>{const b=Math.floor(i/16),r=3-Math.floor(i%16/4),t=marco(card(p));t.g.position.set((i%4-1.5)*50,5.8,Z0-r*FILA-b*(LARGO+6));G.add(t.g);
+   t.g.rotation.x=s.down.includes(p.id)?DOWN:UP;Object.assign(t,{id:p.id,to:t.g.rotation.x,v:0});t.g.traverse(o=>o.userData.i=i);tiles.push(t)});
+  mesh(geo.soporte,blue,0,0,LARGO/2+34);
+  const o=new T.Group();o.position.set(0,6.6,LARGO/2+37.48);o.rotation.x=-LEAN;G.add(o);sec=marco(qm);sec.o=o;o.add(sec.g);
+  const e=new T.Mesh(new T.PlaneGeometry(30,30),qm);e.position.set(0,29,-2.56);e.rotation.y=Math.PI;sec.g.add(e);
+  sec.g.rotation.y=turn=show?0:Math.PI;G.children.slice(-2).forEach(x=>x.traverse(y=>y.userData.i=-2));
+  size(true);
+ }
+ function place(){
+  const t=new T.Vector3(0,12,24-(parts-1)*130),dir=new T.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)),zf=LARGO/2,back=-zf-(parts-1)*(LARGO+6);
+  const pts=[[-102,0,back],[102,0,back],[-98,64,back-6],[98,64,back-6],[-102,0,zf],[102,0,zf],[-29,0,zf+51],[29,0,zf+51]].map(p=>new T.Vector3(...p));
+  const top=$('hud').offsetHeight+14,room=2*(H-top-16)/H;cam.clearViewOffset();let lo,hi;
+  for(let D=320;D<4000;D*=1.02){cam.position.copy(t).addScaledVector(dir,D);cam.lookAt(t);cam.updateMatrixWorld();cam.updateProjectionMatrix();lo=9;hi=-9;let x=0;
+   for(const p of pts){const v=p.clone().project(cam);x=Math.max(x,Math.abs(v.x));lo=Math.min(lo,v.y);hi=Math.max(hi,v.y)}if(x<.96&&hi-lo<room)break}
+  const mid=(1-(hi+lo)/2)*H/2,want=top+(H-top-16)/2;cam.setViewOffset(W,H,0,mid-want,W,H);
+ }
+ function size(force){const w=c.clientWidth,h=c.clientHeight;if(!w||!h||!force&&w===W&&h===H)return;W=w;H=h;R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setSize(w,h,false);cam.aspect=w/h;place();ask()}
+ // Golpecito de plástico al caer
+ let ac=null;const tick=l=>{try{ac||=new(window.AudioContext||webkitAudioContext)();const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.05,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.exp(-i/a.length*9);const f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=1500;g.gain.value=l;n.buffer=b;n.connect(f).connect(g).connect(ac.destination);n.start()}catch{}};
+ let last=0;
+ function frame(now){raf=0;const dt=Math.min(.032,(now-last)/1000||.016);last=now;let go=false;
+  for(const t of tiles){const r=t.g.rotation;if(r.x===t.to&&!t.v)continue;if(calm){r.x=t.to;t.v=0;continue}
+   const dn=t.to===DOWN;t.v+=(dn?1:-1)*(dn?22+34*Math.max(0,Math.sin(r.x)):46)*dt;r.x+=t.v*dt;
+   if(dn?r.x>=DOWN:r.x<=UP){r.x=t.to;if(Math.abs(t.v)>1.6){tick(Math.min(.35,Math.abs(t.v)*.03));t.v*=-.24}else t.v=0}go=true}
+  if(sec){const e=(show?0:Math.PI)-turn;if(calm||Math.abs(e)<.004&&Math.abs(tv)<.01){turn+=e;tv=0}else{tv+=(e*70-tv*15)*dt;turn+=tv*dt;go=true}sec.g.rotation.y=turn;sec.g.position.y=9*Math.abs(Math.sin(turn))}
+  R.render(S,cam);if(go)ask()}
+ const ask=()=>{if(!raf){raf=requestAnimationFrame(frame)}};
+ const sync=()=>{for(const t of tiles)t.to=s.down.includes(t.id)?DOWN:UP;const me=P.find(p=>p.id===s.secret);if(sec&&me)sec.f.material=card(me);if(!raf)last=performance.now();ask()};
+ const ray=new T.Raycaster(),hit=e=>{const b=c.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);const o=ray.intersectObjects([...tiles.map(t=>t.g),...G.children.filter(x=>x.userData.i===-2)],true)[0];return o?o.object.userData.i:-1};
+ let d=null;
+ c.onpointerdown=e=>{d={x:e.clientX,y:e.clientY,az,el,m:false};c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{if(!d){const h=hit(e);c.classList.toggle('on',h>=0||h===-2);return}const x=e.clientX-d.x,y=e.clientY-d.y;if(!d.m&&Math.hypot(x,y)<8)return;d.m=true;az=Math.max(-1.1,Math.min(1.1,d.az-x*.005));if(e.pointerType==='mouse')el=Math.max(.32,Math.min(1.35,d.el+y*.004));place();ask()};
+ c.onpointerup=e=>{if(d&&!d.m){const i=hit(e);if(i>=0)toggle(P[i].id);else if(i===-2)$('sec').click()}d=null};c.onpointercancel=()=>d=null;
+ const glow=(e,on)=>{const t=tiles[e.target.dataset?.i];if(t){t.m.emissive.setHex(on?0xa02a10:0);ask()}};
+ $('tray').addEventListener('focusin',e=>glow(e,e.target.matches(':focus-visible')));$('tray').addEventListener('focusout',e=>glow(e,false));
+ c.addEventListener('webglcontextlost',()=>{document.body.classList.remove('d3');three=null});
+ document.body.classList.add('d3');new ResizeObserver(()=>size()).observe(c);
+ return{build,sync};
+}
+async function boot(d){
+ make3d().then(t=>{three=t;if(t){t.build();t.sync()}}).catch(()=>{three=null;document.body.classList.remove('d3')});
+ let v=d;if(!v?.secret)try{v=JSON.parse(sessionStorage.getItem(KEY))}catch{}
+ if(v&&Array.isArray(v.down))s={down:v.down.slice(),secret:v.secret};
+ board();
+ const bad=()=>{if(!loaded)$('msg').textContent='No se pudieron cargar los personajes. Revisa tu conexión y recarga la página.'};
+ const t=setTimeout(bad,10000);
+ db=await window.claude?.use?.('db')??null;
+ if(!db){clearTimeout(t);return bad()}
+ db.collection('characters').onSnapshot(q=>{if(!q.docs.length&&q.metadata?.fromCache)return;clearTimeout(t);got(q.docs)},()=>{clearTimeout(t);bad()});
+}
+const h=window.claude?.hot;h?.snapshot?.(()=>s);
+h?.ready?h.ready(boot):boot(h?.data);
+}</script></body></html>
